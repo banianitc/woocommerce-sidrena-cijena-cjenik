@@ -27,6 +27,7 @@ function checked($value, $expected = true, $echo = true) { $result = $value == $
 function selected($value, $expected = true, $echo = true) { $result = $value == $expected ? 'selected' : ''; if ($echo) { echo $result; } return $result; }
 function home_url($path = '') { return 'https://example.test' . $path; }
 function add_query_arg($name, $value, $url) { return $url . '?' . urlencode($name) . '=' . urlencode($value); }
+if (!function_exists('sanitize_key')) { function sanitize_key($value) { return preg_replace('/[^a-z0-9_\-]/', '', strtolower($value)); } }
 
 $products = array(401 => new CatalogTestProduct(401, 'simple', '8.00'), 402 => new CatalogTestProduct(402, 'variation', '8.00'));
 $products[401]->meta['_anchor_price'] = '10.00';
@@ -41,6 +42,34 @@ $_POST = array('_anchor_price' => '99');
 sidrena_cijena_quick_edit_save($products[401]);
 check((float) $products[401]->get_meta('_anchor_price') === 0.0, 'Unauthorized saves must not modify historical values.');
 $test_can_edit = true;
+
+// Bulk Edit sets price-list visibility and the exemption for many products; empty means no change.
+$products[403] = new CatalogTestProduct(403, 'variable', '');
+$products[401]->meta[CJENIK_VISIBILITY_META_KEY] = 'include';
+$GLOBALS['sidrena_cjenik_request_changed'] = false;
+$_REQUEST = array('cjenik_bulk_visibility' => '', 'sidrena_cijena_bulk_exempt' => '');
+cjenik_bulk_edit_save($products[401]);
+check($products[401]->get_meta(CJENIK_VISIBILITY_META_KEY) === 'include' && $products[401]->get_meta('_base_price_exempt') === '' && empty($GLOBALS['sidrena_cjenik_request_changed']), 'Bulk Edit with no change must leave the settings and the price list alone.');
+$_REQUEST = array('cjenik_bulk_visibility' => 'exclude', 'sidrena_cijena_bulk_exempt' => 'yes');
+cjenik_bulk_edit_save($products[401]);
+cjenik_bulk_edit_save($products[403]);
+check($products[401]->get_meta(CJENIK_VISIBILITY_META_KEY) === 'exclude' && $products[403]->get_meta(CJENIK_VISIBILITY_META_KEY) === 'exclude', 'Bulk Edit must set price-list visibility on every selected product.');
+check($products[401]->get_meta('_base_price_exempt') === 'yes' && $products[403]->get_meta('_base_price_exempt') === 'yes', 'Bulk Edit must set the exemption on every selected product, variable parents included.');
+check(!cjenik_product_included($products[401]) && !empty($GLOBALS['sidrena_cjenik_request_changed']), 'A bulk change must take products out of the price list and queue a refresh.');
+$_REQUEST = array('cjenik_bulk_visibility' => 'hidden', 'sidrena_cijena_bulk_exempt' => 'maybe');
+cjenik_bulk_edit_save($products[401]);
+check($products[401]->get_meta(CJENIK_VISIBILITY_META_KEY) === 'exclude' && $products[401]->get_meta('_base_price_exempt') === 'yes', 'Unknown bulk values must not change the settings.');
+$test_can_edit = false;
+$_REQUEST = array('sidrena_cijena_bulk_exempt' => 'no');
+cjenik_bulk_edit_save($products[401]);
+check($products[401]->get_meta('_base_price_exempt') === 'yes', 'Bulk Edit must not change products the user cannot edit.');
+$test_can_edit = true;
+ob_start();
+cjenik_bulk_edit_fields();
+$bulkFields = ob_get_clean();
+check(substr_count($bulkFields, '<option value="">') === 2 && strpos($bulkFields, 'name="cjenik_bulk_visibility"') !== false && strpos($bulkFields, 'name="sidrena_cijena_bulk_exempt"') !== false, 'Bulk Edit must offer both settings, each starting at no change.');
+unset($products[401]->meta[CJENIK_VISIBILITY_META_KEY], $products[401]->meta['_base_price_exempt'], $products[403]);
+$_REQUEST = array();
 
 $products[402]->meta['_anchor_price'] = '12.00';
 $products[401]->meta['_base_price_date'] = '2025-05-02';

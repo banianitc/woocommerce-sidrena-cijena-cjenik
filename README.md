@@ -113,7 +113,9 @@ Arhiva se zadržava najmanje **15 dana od zamjene cjenika**, uz mogućnost dulje
 
 ## Isključivanje i iznimke
 
-**Inventar → Prikaz u cjeniku → Uvijek izostavi iz cjenika** ili isto polje u brzom uređivanju izostavlja pojedini proizvod. Postavke nisu pravna odluka o izuzeću. Skriveni proizvod koji se i dalje nudi potrošaču ne mora biti izuzet. Za opravdano izuzeće cijelog proizvoda prema čl. 4. postoji i **Proizvod je izuzet od obveze**: uklanja bazni prikaz i stavku cjenika. Varijacija može naslijediti postavku roditelja ili je izričito odrediti. Nije namijenjeno izostavljanju redovne robe samo zato što pojedini kupac ima personalizirani popust. Isključivanje kategorija nije podržano.
+**Inventar → Prikaz u cjeniku → Uvijek izostavi iz cjenika** ili isto polje u brzom uređivanju izostavlja pojedini proizvod. Postavke nisu pravna odluka o izuzeću. Skriveni proizvod koji se i dalje nudi potrošaču ne mora biti izuzet. Za opravdano izuzeće cijelog proizvoda prema čl. 4. postoji i **Proizvod je izuzet od obveze**: uklanja bazni prikaz i stavku cjenika. Varijacija može naslijediti postavku roditelja ili je izričito odrediti. Nije namijenjeno izostavljanju redovne robe samo zato što pojedini kupac ima personalizirani popust.
+
+Obje postavke mogu se promijeniti za više proizvoda odjednom: u popisu **Proizvodi** filtrirajte, primjerice, po kategoriji, označite proizvode, odaberite skupnu radnju **Uredi** te postavite **Prikaz u cjeniku** ili **Izuzeće od obveze**; „— Bez promjene —” ostavlja postojeću vrijednost. Izuzeće varijabilnog proizvoda primjenjuje se na varijacije koje nemaju vlastitu postavku. Nakon skupne promjene cjenik se ponovno izrađuje. Zasebna postavka po kategoriji ne postoji.
 
 ## Zahtjevi i provjere
 

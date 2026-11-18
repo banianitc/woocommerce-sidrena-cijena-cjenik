@@ -215,6 +215,65 @@ function cjenik_quick_edit_save($product) {
     }
 }
 
+// 2c. Skupno uređivanje: prikaz u cjeniku i izuzeće za više proizvoda odjednom
+add_action('woocommerce_product_bulk_edit_end', 'cjenik_bulk_edit_fields');
+function cjenik_bulk_edit_fields() {
+    $exempt_choices = array(
+        'yes' => __('Izuzet — bez bazne cijene i izostavljen iz cjenika', 'sidrena-cijena'),
+        'no'  => __('Nije izuzet', 'sidrena-cijena'),
+    );
+    $fields = array(
+        'cjenik_bulk_visibility'     => array(__('Prikaz u cjeniku', 'sidrena-cijena'), cjenik_visibility_choices()),
+        'sidrena_cijena_bulk_exempt' => array(__('Izuzeće od obveze', 'sidrena-cijena'), $exempt_choices),
+    );
+    foreach ($fields as $name => $field) :
+        ?>
+        <div class="inline-edit-group">
+            <label class="alignleft">
+                <span class="title"><?php echo esc_html($field[0]); ?></span>
+                <span class="input-text-wrap">
+                    <select name="<?php echo esc_attr($name); ?>">
+                        <option value=""><?php echo esc_html__('— Bez promjene —', 'sidrena-cijena'); ?></option>
+                        <?php foreach ($field[1] as $value => $option_label) : ?>
+                            <option value="<?php echo esc_attr($value); ?>"><?php echo esc_html($option_label); ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </span>
+            </label>
+        </div>
+        <?php
+    endforeach;
+}
+
+/**
+ * WooCommerce saves each product before this hook runs, so the meta written
+ * here is not overwritten. A variable product's setting applies to its
+ * variations unless a variation sets its own exemption.
+ */
+add_action('woocommerce_product_bulk_edit_save', 'cjenik_bulk_edit_save');
+function cjenik_bulk_edit_save($product) {
+    if (!current_user_can('edit_post', $product->get_id())) {
+        return;
+    }
+
+    $changed = false;
+    $visibility = isset($_REQUEST['cjenik_bulk_visibility']) ? sanitize_key(wp_unslash($_REQUEST['cjenik_bulk_visibility'])) : '';
+    if ($visibility !== '' && array_key_exists($visibility, cjenik_visibility_choices())) {
+        update_post_meta($product->get_id(), CJENIK_VISIBILITY_META_KEY, $visibility);
+        $changed = true;
+    }
+
+    $exempt = isset($_REQUEST['sidrena_cijena_bulk_exempt']) ? sanitize_key(wp_unslash($_REQUEST['sidrena_cijena_bulk_exempt'])) : '';
+    if (in_array($exempt, array('yes', 'no'), true)) {
+        update_post_meta($product->get_id(), '_base_price_exempt', $exempt);
+        $changed = true;
+    }
+
+    if ($changed) {
+        cjenik_queue_refresh();
+    }
+}
+
 add_action('admin_enqueue_scripts', 'cjenik_quick_edit_script');
 function cjenik_quick_edit_script($hook) {
     global $post_type;
