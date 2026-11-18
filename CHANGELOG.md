@@ -2,6 +2,13 @@
 
 Sve značajne promjene projekta bilježe se u ovoj datoteci.
 
+## [2.3.0] - 2026-11-18
+
+### Dodano
+
+- skupno uređivanje proizvoda (Bulk Edit) postavlja **Prikaz u cjeniku** i **Izuzeće od obveze** za više proizvoda odjednom, npr. za cijelu filtriranu kategoriju; „— Bez promjene —” ostavlja postojeću vrijednost, a izuzeće varijabilnog proizvoda primjenjuje se na varijacije bez vlastite postavke
+- nakon skupne promjene cjenik se ponovno izrađuje
+
 ## [2.2.1] - 2026-11-18
 
 ### Ispravljeno
