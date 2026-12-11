@@ -29,6 +29,8 @@ define('CJENIK_DIRTY_OPTION', 'sidrena_cijena_cjenik_dirty_since');
 define('CJENIK_GENERATION_LOCK', 'sidrena_cijena_cjenik_generation_lock');
 define('CJENIK_CRON_HOOK', 'sidrena_cijena_cjenik_cron_generate');
 define('CJENIK_REFRESH_HOOK', 'sidrena_cijena_cjenik_refresh');
+define('CJENIK_SWEEP_HOOK', 'sidrena_cijena_cjenik_sweep');
+define('CJENIK_SWEEP_SCHEDULE', 'sidrena_cijena_cjenik_5min');
 define('CJENIK_DEFAULT_STORAGE_NUMBER', '01');
 define('CJENIK_DEFAULT_OBJECT_TYPE', 'Internet trgovina');
 define('CJENIK_MIN_RETENTION_DAYS', 15);
@@ -624,6 +626,35 @@ function cjenik_maybe_generate() {
     }
 }
 
+// A change never generates the list inside the request that made it: generation takes
+// 10-20 s on a catalogue of a few thousand products and the caller (a REST client, an
+// admin save) would wait for it. The change marks the list dirty and schedules a single
+// WP-Cron event; the sweeper below publishes whatever is still dirty if that event is lost
+// or generation failed. The Pravilnik allows until 11:00 on the day of the change
+// (NN 132/2026, 1584, Art. 3(5)), so a delay of a few minutes is acceptable.
+add_filter('cron_schedules', 'cjenik_cron_schedules');
+function cjenik_cron_schedules($schedules) {
+    $schedules[CJENIK_SWEEP_SCHEDULE] = array('interval' => 5 * MINUTE_IN_SECONDS, 'display' => 'Sidrena cijena: svakih 5 minuta');
+    return $schedules;
+}
+
+add_action('init', 'cjenik_schedule_sweep');
+function cjenik_schedule_sweep() {
+    if (!wp_next_scheduled(CJENIK_SWEEP_HOOK)) {
+        wp_schedule_event(time() + 5 * MINUTE_IN_SECONDS, CJENIK_SWEEP_SCHEDULE, CJENIK_SWEEP_HOOK);
+    }
+}
+
+add_action(CJENIK_SWEEP_HOOK, 'cjenik_run_sweep');
+function cjenik_run_sweep() {
+    if (get_option(CJENIK_DIRTY_OPTION, false) === false) { return; }
+    // A run that is still going will clear or re-arm the dirty state itself; starting a
+    // second one would only record a misleading "already in progress" error.
+    $lock = get_option(CJENIK_GENERATION_LOCK, false);
+    if (is_array($lock) && (int) ($lock['expires_at'] ?? 0) >= time()) { return; }
+    cjenik_maybe_generate();
+}
+
 function cjenik_schedule_refresh($delay = 120) {
     if (!wp_next_scheduled(CJENIK_REFRESH_HOOK)) {
         wp_schedule_single_event(time() + max(1, (int) $delay), CJENIK_REFRESH_HOOK);
@@ -636,14 +667,37 @@ function cjenik_queue_refresh() {
     }
 
     cjenik_engine()->markDirty();
-    $GLOBALS['sidrena_cjenik_request_changed'] = true;
     cjenik_schedule_refresh(60);
 }
 
-add_action('woocommerce_update_product', 'cjenik_queue_refresh', 10, 0);
-add_action('woocommerce_product_set_stock', 'cjenik_queue_refresh', 10, 0);
-add_action('woocommerce_variation_set_stock', 'cjenik_queue_refresh', 10, 0);
-add_action('woocommerce_update_product_variation', 'cjenik_queue_refresh', 30, 0);
+// The price list has no stock column, so a save that changes only stock must not
+// regenerate it. Every sale and every stock push from accounting software is such a
+// save, and generating the list takes 10-20 s on a catalogue of a few thousand products.
+function cjenik_stock_only_props() {
+    return array('stock_quantity', 'stock_status', 'manage_stock', 'backorders', 'low_stock_amount');
+}
+
+add_action('woocommerce_before_product_object_save', 'cjenik_note_stock_only_save', 10, 1);
+add_action('woocommerce_before_product_variation_object_save', 'cjenik_note_stock_only_save', 10, 1);
+function cjenik_note_stock_only_save($product) {
+    if (!is_object($product) || !method_exists($product, 'get_id') || !method_exists($product, 'get_changes') || !$product->get_id()) { return; }
+    // Nothing changed counts as stock-only: there is nothing new to publish.
+    $GLOBALS['sidrena_cjenik_stock_only'][$product->get_id()] = !array_diff(array_keys($product->get_changes()), cjenik_stock_only_props());
+}
+
+// Queues a refresh after a product or variation save, except one noted as stock-only.
+// Without a note (older WooCommerce, other code paths) it queues, as before.
+function cjenik_queue_refresh_for_save($id = 0) {
+    if (!empty($GLOBALS['sidrena_cjenik_stock_only'][$id])) {
+        unset($GLOBALS['sidrena_cjenik_stock_only'][$id]);
+        return;
+    }
+    unset($GLOBALS['sidrena_cjenik_stock_only'][$id]);
+    cjenik_queue_refresh();
+}
+
+add_action('woocommerce_update_product', 'cjenik_queue_refresh_for_save', 10, 1);
+add_action('woocommerce_update_product_variation', 'cjenik_queue_refresh_for_save', 30, 1);
 add_action('woocommerce_new_product_variation', 'cjenik_queue_refresh', 30, 0);
 add_action('before_delete_post', 'cjenik_refresh_on_product_change', 10, 1);
 add_action('trashed_post', 'cjenik_refresh_on_product_change', 10, 1);
@@ -934,6 +988,7 @@ register_deactivation_hook(dirname(__DIR__) . '/sidrena-cijena.php', 'cjenik_dea
 function cjenik_deactivate() {
     wp_clear_scheduled_hook(CJENIK_CRON_HOOK);
     wp_clear_scheduled_hook(CJENIK_REFRESH_HOOK);
+    wp_clear_scheduled_hook(CJENIK_SWEEP_HOOK);
     flush_rewrite_rules(false);
 }
 

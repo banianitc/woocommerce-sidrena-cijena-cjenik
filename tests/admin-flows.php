@@ -1,5 +1,5 @@
 <?php
-/** Exercise product form saves and end-of-request publication without a browser. */
+/** Exercise product form saves and deferred publication without a browser. */
 require __DIR__ . '/publication.php';
 
 use SidrenaCijenaCjenik\Config;
@@ -12,6 +12,9 @@ function delete_post_meta($id, $key) { unset($GLOBALS['products'][$id]->meta[$ke
 function get_post_meta($id, $key, $single = true) { return $GLOBALS['products'][$id]->get_meta($key, $single); }
 function wp_next_scheduled($hook) { return $GLOBALS['test_scheduled'][$hook] ?? false; }
 function wp_schedule_single_event($time, $hook) { $GLOBALS['test_scheduled'][$hook] = $time; return true; }
+function wp_schedule_event($time, $recurrence, $hook) { $GLOBALS['test_scheduled'][$hook] = $time; $GLOBALS['test_recurrence'][$hook] = $recurrence; return true; }
+// A refresh is queued when its single WP-Cron event is scheduled; reading it resets the signal.
+function test_refresh_queued() { $queued = !empty($GLOBALS['test_scheduled'][CJENIK_REFRESH_HOOK]); unset($GLOBALS['test_scheduled'][CJENIK_REFRESH_HOOK]); return $queued; }
 function woocommerce_wp_text_input($field) { $GLOBALS['test_rendered_fields'][$field['id']] = $field; }
 function woocommerce_wp_checkbox($field) { $GLOBALS['test_rendered_fields'][$field['id']] = $field; }
 function woocommerce_wp_select($field) { $GLOBALS['test_rendered_fields'][$field['id']] = $field; }
@@ -46,16 +49,16 @@ $test_can_edit = true;
 // Bulk Edit sets price-list visibility and the exemption for many products; empty means no change.
 $products[403] = new CatalogTestProduct(403, 'variable', '');
 $products[401]->meta[CJENIK_VISIBILITY_META_KEY] = 'include';
-$GLOBALS['sidrena_cjenik_request_changed'] = false;
+test_refresh_queued();
 $_REQUEST = array('cjenik_bulk_visibility' => '', 'sidrena_cijena_bulk_exempt' => '');
 cjenik_bulk_edit_save($products[401]);
-check($products[401]->get_meta(CJENIK_VISIBILITY_META_KEY) === 'include' && $products[401]->get_meta('_base_price_exempt') === '' && empty($GLOBALS['sidrena_cjenik_request_changed']), 'Bulk Edit with no change must leave the settings and the price list alone.');
+check($products[401]->get_meta(CJENIK_VISIBILITY_META_KEY) === 'include' && $products[401]->get_meta('_base_price_exempt') === '' && !test_refresh_queued(), 'Bulk Edit with no change must leave the settings and the price list alone.');
 $_REQUEST = array('cjenik_bulk_visibility' => 'exclude', 'sidrena_cijena_bulk_exempt' => 'yes');
 cjenik_bulk_edit_save($products[401]);
 cjenik_bulk_edit_save($products[403]);
 check($products[401]->get_meta(CJENIK_VISIBILITY_META_KEY) === 'exclude' && $products[403]->get_meta(CJENIK_VISIBILITY_META_KEY) === 'exclude', 'Bulk Edit must set price-list visibility on every selected product.');
 check($products[401]->get_meta('_base_price_exempt') === 'yes' && $products[403]->get_meta('_base_price_exempt') === 'yes', 'Bulk Edit must set the exemption on every selected product, variable parents included.');
-check(!cjenik_product_included($products[401]) && !empty($GLOBALS['sidrena_cjenik_request_changed']), 'A bulk change must take products out of the price list and queue a refresh.');
+check(!cjenik_product_included($products[401]) && test_refresh_queued(), 'A bulk change must take products out of the price list and queue a refresh.');
 $_REQUEST = array('cjenik_bulk_visibility' => 'hidden', 'sidrena_cijena_bulk_exempt' => 'maybe');
 cjenik_bulk_edit_save($products[401]);
 check($products[401]->get_meta(CJENIK_VISIBILITY_META_KEY) === 'exclude' && $products[401]->get_meta('_base_price_exempt') === 'yes', 'Unknown bulk values must not change the settings.');
@@ -149,21 +152,50 @@ $directory = cjenik_get_dir()['path'];
 $products = array(401 => new CatalogTestProduct(401, 'simple', '8.00'));
 $products[401]->meta['_anchor_price'] = '10.00';
 $test_options = array('sidrena_cijena_cjenik_trader_id' => '12345678901', 'woocommerce_store_address' => 'Testna 1', 'woocommerce_store_city' => 'Zagreb');
-$GLOBALS['sidrena_cjenik_request_changed'] = false;
+test_refresh_queued();
 try {
-    cjenik_flush_pending_refresh();
-    check(get_option('sidrena_cijena_cjenik_sequence', 0) === 0, 'A read-only request must not publish inline.');
+    cjenik_run_sweep();
+    check(get_option('sidrena_cijena_cjenik_sequence', 0) === 0, 'A sweep with nothing to publish must not generate.');
     cjenik_queue_refresh();
     cjenik_queue_refresh();
-    check(!empty($GLOBALS['sidrena_cjenik_request_changed']), 'Product updates must mark the request for deferred publication.');
+    check(test_refresh_queued(), 'Product updates must schedule a deferred refresh.');
     $products[401]->meta['_anchor_price'] = '13.00'; // Last form save in this request.
-    cjenik_flush_pending_refresh();
-    check(empty($GLOBALS['sidrena_cjenik_request_changed']), 'The publication flag must clear after flushing.');
+    check(get_option('sidrena_cijena_cjenik_sequence', 0) === 0, 'A product update must not publish inside its own request.');
+    $GLOBALS['test_options'][CJENIK_GENERATION_LOCK] = array('token' => 'other-run', 'expires_at' => time() + 600);
+    cjenik_run_sweep();
+    check(get_option('sidrena_cijena_cjenik_sequence', 0) === 0, 'The sweep must leave a live generation run alone.');
+    unset($GLOBALS['test_options'][CJENIK_GENERATION_LOCK]);
+    cjenik_run_sweep();
     $sequence = get_option('sidrena_cijena_cjenik_sequence');
     $lastFiles = get_option(CJENIK_LAST_FILES_OPTION);
-    check(is_array($lastFiles) && strpos(file_get_contents($directory . '/' . $lastFiles['csv_file']), '13.00') !== false, 'End-of-request publication must include the last metadata save.');
-    cjenik_flush_pending_refresh();
-    check(get_option('sidrena_cijena_cjenik_sequence') === $sequence, 'Repeated shutdown callbacks must not publish twice.');
+    check($sequence === 1 && is_array($lastFiles) && strpos(file_get_contents($directory . '/' . $lastFiles['csv_file']), '13.00') !== false, 'The sweep must publish a dirty list with the last metadata save.');
+    cjenik_run_sweep();
+    check(get_option('sidrena_cijena_cjenik_sequence') === $sequence, 'A second sweep must not publish twice.');
+    cjenik_schedule_sweep();
+    check(($GLOBALS['test_recurrence'][CJENIK_SWEEP_HOOK] ?? '') === CJENIK_SWEEP_SCHEDULE && cjenik_cron_schedules(array())[CJENIK_SWEEP_SCHEDULE]['interval'] === 300, 'The sweeper must be scheduled every 5 minutes.');
+
+    // A save that changes only stock (a sale, a stock push from accounting) must leave the list alone.
+    $savedProduct = new class {
+        public $changes = array();
+        public function get_id() { return 401; }
+        public function get_changes() { return $this->changes; }
+    };
+    $saveWith = function (array $changes, $notice = true) use ($savedProduct) {
+        test_refresh_queued();
+        $savedProduct->changes = $changes;
+        if ($notice) { cjenik_note_stock_only_save($savedProduct); }
+        cjenik_queue_refresh_for_save(401);
+        return test_refresh_queued();
+    };
+    check(!$saveWith(array('stock_quantity' => 3, 'stock_status' => 'instock')), 'A stock-only save must not queue a price-list refresh.');
+    check(!$saveWith(array()), 'A save that changes nothing must not queue a price-list refresh.');
+    check($saveWith(array('stock_quantity' => 3, 'regular_price' => '9.00')), 'A price change saved together with stock must queue a refresh.');
+    check($saveWith(array('stock_quantity' => 3, 'meta_data' => array())), 'A metadata change saved together with stock must queue a refresh.');
+    check($saveWith(array('name' => 'Novi naziv')), 'A name change must queue a refresh.');
+    check($saveWith(array('stock_quantity' => 3), false), 'A save with no stock-only notice must queue a refresh, as before.');
+    $saveWith(array('stock_quantity' => 3));
+    check($saveWith(array('regular_price' => '9.00')), 'A stock-only notice must not leak into the next save of the same product.');
+    test_refresh_queued();
     $_POST = array();
     set_error_handler(function ($severity, $message, $file, $line) { throw new ErrorException($message, 0, $severity, $file, $line); });
     try {
@@ -184,4 +216,4 @@ try {
     rmdir($test_upload_dir);
 }
 
-echo "OK: product forms, variation display, permissions and shutdown publication checks passed.\n";
+echo "OK: product forms, variation display, permissions and deferred publication checks passed.\n";

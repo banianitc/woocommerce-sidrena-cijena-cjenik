@@ -37,7 +37,7 @@ Ne. To je povijesni datum ili datum prvog nuđenja novog proizvoda. Oznaku može
 Izvozna shema se mijenja. Prilagodite vanjske integracije i provjerite sve iznose, datume i poreznu osnovu. Postojeći meta-ključevi i iznosi se ne brišu.
 
 = Kada se osvježava cjenik? =
-Pokušaj po završetku zahtjeva koji mijenja proizvod, WP-Cron ponovni pokušaj i dnevno generiranje. Rok prema Pravilniku je 11:00 na dan izmjene; kasnije izmjene objavite odmah i provjerite tumačenje za svoju djelatnost. Arhiva je dostupna najmanje 15 dana od zamjene.
+Izmjena proizvoda zakazuje izradu WP-Cronom za oko minutu, zadatak svakih 5 minuta objavljuje sve neobjavljeno, a dnevna izrada je dodatna zaštita. Izrada se nikad ne izvodi unutar zahtjeva koji mijenja proizvod. Rok prema Pravilniku je 11:00 na dan izmjene; kasnije izmjene objavite odmah i provjerite tumačenje za svoju djelatnost. Arhiva je dostupna najmanje 15 dana od zamjene.
 
 = Je li zajamčena pravna usklađenost? =
 Ne. Trgovac odgovara za točne povijesne podatke, asortiman, iznimke, poreze i pravodobnu objavu. Potrebna je provjera stvarne trgovine. Detaljne upute i izvori su u README.md repozitorija.

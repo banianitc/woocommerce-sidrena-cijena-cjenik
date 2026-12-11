@@ -175,19 +175,8 @@ function sidrena_cijena_save_variation_compliance($id, $loop) {
     cjenik_queue_refresh();
 }
 
-// One generation at the end of a product-changing request, after all metadata
-// has been saved. Anonymous downloads never set this flag or generate inline.
-add_action('shutdown', 'cjenik_flush_pending_refresh', 20);
-function cjenik_flush_pending_refresh() {
-    if (!empty($GLOBALS['sidrena_cjenik_request_changed'])) {
-        $GLOBALS['sidrena_cjenik_request_changed'] = false;
-        cjenik_maybe_generate();
-    }
-}
-
 add_action('woocommerce_new_product', 'cjenik_queue_refresh', 30, 0);
 add_action('woocommerce_new_product_variation', 'cjenik_queue_refresh', 30, 0);
-add_action('woocommerce_update_product_variation', 'cjenik_queue_refresh', 30, 0);
 add_action('woocommerce_delete_product', 'cjenik_queue_refresh', 30, 0);
 add_action('woocommerce_delete_product_variation', 'cjenik_queue_refresh', 30, 0);
 add_action('transition_post_status', 'cjenik_product_status_changed', 20, 3);

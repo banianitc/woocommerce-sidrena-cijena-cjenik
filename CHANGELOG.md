@@ -2,6 +2,16 @@
 
 Sve značajne promjene projekta bilježe se u ovoj datoteci.
 
+## [Neobjavljeno]
+
+### Promijenjeno
+
+- cjenik se više nikad ne izrađuje unutar zahtjeva koji mijenja proizvod: izmjena ga samo označava zastarjelim i zakazuje izradu WP-Cronom za oko minutu, a zadatak koji se pokreće svakih 5 minuta objavljuje sve što je ostalo neobjavljeno; REST klijenti i uređivanje u administraciji više ne čekaju izradu
+
+### Ispravljeno
+
+- spremanje proizvoda kojim se mijenja samo zaliha (prodaja, uskladba zaliha iz knjigovodstvenog programa) više ne pokreće ponovnu izradu cjenika; cjenik ne sadrži zalihu, a izrada na kraju zahtjeva trajala je 10 – 20 s u trgovini s oko 3 500 proizvoda, pa je pozivatelj (npr. REST klijent s ograničenjem od 20 s) čekao na nju i javljao grešku; izmjena cijene, naziva, EAN-a, nova ili obrisana stavka i dalje pokreću izradu
+
 ## [2.3.0] - 2026-11-18
 
 ### Dodano
