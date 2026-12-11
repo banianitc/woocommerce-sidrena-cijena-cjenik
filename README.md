@@ -5,11 +5,11 @@
 
 Besplatan WordPress dodatak za bazne cijene i javni CSV/XML cjenik. Naziv dodatka ostaje **Sidrena Cijena i Cjenik**.
 
-## Verzija 2.3.0 — skupno izostavljanje i izuzeće proizvoda
+## Verzija 2.4.0 — izrada cjenika izvan zahtjeva
 
-**[Preuzmi instalacijski ZIP 2.3.0](https://github.com/banianitc/woocommerce-sidrena-cijena-cjenik/releases/download/v2.3.0/sidrena-cijena-v2.3.0.zip)** · [Bilješke izdanja](https://github.com/banianitc/woocommerce-sidrena-cijena-cjenik/releases/tag/v2.3.0)
+**[Preuzmi instalacijski ZIP 2.4.0](https://github.com/banianitc/woocommerce-sidrena-cijena-cjenik/releases/download/v2.4.0/sidrena-cijena-v2.4.0.zip)** · [Bilješke izdanja](https://github.com/banianitc/woocommerce-sidrena-cijena-cjenik/releases/tag/v2.4.0)
 
-Verzija 2.3.0 omogućuje skupno postavljanje prikaza u cjeniku i izuzeća od obveze kroz skupno uređivanje proizvoda (vidi *Isključivanje i iznimke*). Verzija 2.2.1 cjenik objavljuje i kada pojedinim proizvodima nedostaju podaci: proizvod bez maloprodajne cijene izostavlja se, a nedostajuća bazna cijena ili cijena za jedinicu mjere objavljuju se prazne, uz popis u kartici Cjenik. Verzija 2.2.0 nadograđuje izvornu 2.1.1: proizvod objavljen nakon zadanog datuma automatski dobiva dan objave kao referentni datum, oznaka uz `{datum}` prihvaća i oznake poput `%d.%m.%Y.`, a prazne bazne cijene mogu se jednim gumbom popuniti redovnim cijenama. Trgovine na verziji 1.5.0 ovog forka pri nadogradnji automatski prenose spremljene datume.
+Verzija 2.4.0 cjenik izrađuje isključivo preko WP-Crona, nikad unutar zahtjeva koji mijenja proizvod, pa spremanje proizvoda (npr. REST ažuriranje zaliha) više ne čeka izradu; izmjena samo zaliha više ne pokreće izradu. Za pouzdanost postavite poslužiteljski cron (vidi *Kada se osvježava cjenik*). Verzija 2.3.0 omogućuje skupno postavljanje prikaza u cjeniku i izuzeća od obveze kroz skupno uređivanje proizvoda (vidi *Isključivanje i iznimke*). Verzija 2.2.1 cjenik objavljuje i kada pojedinim proizvodima nedostaju podaci: proizvod bez maloprodajne cijene izostavlja se, a nedostajuća bazna cijena ili cijena za jedinicu mjere objavljuju se prazne, uz popis u kartici Cjenik. Verzija 2.2.0 nadograđuje izvornu 2.1.1: proizvod objavljen nakon zadanog datuma automatski dobiva dan objave kao referentni datum, oznaka uz `{datum}` prihvaća i oznake poput `%d.%m.%Y.`, a prazne bazne cijene mogu se jednim gumbom popuniti redovnim cijenama. Trgovine na verziji 1.5.0 ovog forka pri nadogradnji automatski prenose spremljene datume.
 
 Ova verzija mijenja strukturu izvoza. Integracije koje čitaju CSV/XML treba prilagoditi prije nadogradnje. Nakon provjere postojećih iznosa, datuma i novih postavki ponovno generirajte cjenik.
 

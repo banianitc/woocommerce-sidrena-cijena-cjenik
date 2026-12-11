@@ -4,7 +4,7 @@ Tags: woocommerce, cijena, cjenik, csv, hrvatska
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.3.0
+Stable tag: 2.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -43,6 +43,10 @@ Izmjena proizvoda zakazuje izradu WP-Cronom za oko minutu, zadatak svakih 5 minu
 Ne. Trgovac odgovara za točne povijesne podatke, asortiman, iznimke, poreze i pravodobnu objavu. Potrebna je provjera stvarne trgovine. Detaljne upute i izvori su u README.md repozitorija.
 
 == Changelog ==
+
+= 2.4.0 =
+* Cjenik se više nikad ne izrađuje unutar zahtjeva koji mijenja proizvod: izmjena zakazuje izradu WP-Cronom, a zadatak svakih 5 minuta objavljuje sve neobjavljeno.
+* Spremanje proizvoda kojim se mijenja samo zaliha više ne pokreće ponovnu izradu cjenika.
 
 = 2.3.0 =
 * Prikaz u cjeniku i izuzeće od obveze mogu se postaviti za više proizvoda odjednom kroz skupno uređivanje (Bulk Edit).

@@ -2,7 +2,7 @@
 
 Sve značajne promjene projekta bilježe se u ovoj datoteci.
 
-## [Neobjavljeno]
+## [2.4.0] - 2026-12-12
 
 ### Promijenjeno
 
